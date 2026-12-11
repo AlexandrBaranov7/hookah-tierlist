@@ -25,6 +25,7 @@
     --tile: 88px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body {
     margin: 0;
     background: var(--bg);
@@ -42,7 +43,7 @@
   }
   h1 { margin: 0; font-size: 26px; line-height: 1.2; }
   .sub { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
-  .actions { display: flex; gap: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
   button {
     font: inherit; font-size: 14px; color: var(--text);
@@ -54,7 +55,13 @@
   button.primary:hover { background: #3a7bea; }
   button.danger { background: transparent; border-color: transparent; color: var(--danger); }
   button.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
-  button[hidden] { display: none; }
+
+  .sync-btn { display: inline-flex; align-items: center; gap: 7px; }
+  .sync-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b6b60; flex: 0 0 auto; }
+  .sync-btn.ok .dot { background: #3fb950; }
+  .sync-btn.busy .dot { background: #d29922; animation: pulse .8s infinite alternate; }
+  .sync-btn.err .dot { background: var(--danger); }
+  @keyframes pulse { to { opacity: .25; } }
 
   .board { border: 1px solid #000; background: #000; display: flex; flex-direction: column; gap: 2px; }
   .row { display: flex; background: var(--panel); }
@@ -119,13 +126,13 @@
     box-shadow: 0 6px 20px rgba(0,0,0,.5);
   }
 
-  /* bottom sheet / dialog */
-  dialog#sheet {
+  /* bottom sheets / dialogs */
+  dialog.sheet-dialog {
     border: 0; padding: 0; color: var(--text); background: var(--sheet);
-    border-radius: 14px; width: min(420px, calc(100vw - 24px));
+    border-radius: 14px; width: min(440px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px); overflow: auto;
   }
-  dialog#sheet::backdrop { background: rgba(0,0,0,.6); }
+  dialog.sheet-dialog::backdrop { background: rgba(0,0,0,.6); }
   .sheet-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sheet-head h3 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -135,7 +142,6 @@
     flex: 0 0 112px; height: 112px; border-radius: 10px; background: #33332d center / cover no-repeat;
     display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; text-align: center;
   }
-  .photo:not(.empty)::before { content: none; }
   .photo.empty::before { content: "Нет фото"; }
   .photo-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   .sheet-body label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
@@ -148,8 +154,17 @@
   .moves button { padding: 10px 0; font-weight: 800; font-size: 16px; color: #1a1a17; border: 2px solid transparent; }
   .moves button.pool-btn { color: var(--text); font-weight: 600; font-size: 14px; }
   .moves button.current { border-color: #fff; }
-  .sheet-foot { display: flex; justify-content: space-between; gap: 8px; }
+  .sheet-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .sheet-foot .spacer { flex: 1; }
+  .note { margin: 0; color: var(--muted); font-size: 13px; }
+  .group { display: flex; flex-direction: column; gap: 12px; }
+  .sync-status { margin: 0; font-size: 14px; }
+  .sync-status.err { color: #ff8589; }
+  details.help { font-size: 13px; color: var(--muted); }
+  details.help summary { cursor: pointer; color: var(--text); }
+  details.help ol { padding-left: 20px; margin: 8px 0 0; display: grid; gap: 6px; }
+  details.help a { color: #6ea8ff; }
+  details.help b { color: var(--text); font-weight: 600; }
 
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2000;
@@ -171,7 +186,7 @@
     .tile.has-photo .name { font-size: 10px; }
     .fab { display: block; }
     .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
-    dialog#sheet {
+    dialog.sheet-dialog {
       width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0;
       max-height: 92dvh;
     }
@@ -186,6 +201,7 @@
     <div class="actions">
       <button id="addBtn" class="primary add-desktop" type="button">+ Добавить табак</button>
       <button id="share" type="button">Поделиться</button>
+      <button id="syncBtn" class="sync-btn" type="button"><span class="dot"></span><span>Синхронизация</span></button>
     </div>
   </header>
   <p class="sub">Перетаскивайте карточки между рядами, на телефоне — удерживая палец. Нажмите на карточку, чтобы добавить фото, переименовать или переместить.</p>
@@ -198,14 +214,14 @@
   </section>
 
   <footer>
-    <span>Раскладка и фото хранятся на этом устройстве. В ссылку «Поделиться» попадает раскладка без фото.</span>
+    <span>Раскладка и фото хранятся на этом устройстве, а с синхронизацией — ещё и в вашем приватном репозитории GitHub. В ссылку «Поделиться» фото не попадают.</span>
     <button id="reset" class="link" type="button">Сбросить список</button>
   </footer>
 </main>
 
 <button id="fab" class="primary fab" type="button">+ Добавить табак</button>
 
-<dialog id="sheet" aria-labelledby="sheetTitle">
+<dialog id="sheet" class="sheet-dialog" aria-labelledby="sheetTitle">
   <form class="sheet-body" id="sheetForm" autocomplete="off">
     <div class="sheet-head">
       <h3 id="sheetTitle">Новый табак</h3>
@@ -230,12 +246,46 @@
   </form>
 </dialog>
 
+<dialog id="syncSheet" class="sheet-dialog" aria-labelledby="syncTitle">
+  <form class="sheet-body" id="syncForm" autocomplete="off">
+    <div class="sheet-head">
+      <h3 id="syncTitle">Синхронизация</h3>
+      <button type="button" class="icon-btn" id="syncClose" aria-label="Закрыть">✕</button>
+    </div>
+    <p class="note">Список и фото хранятся в вашем приватном репозитории на GitHub и подтягиваются на всех устройствах, где один раз введён токен.</p>
+    <div class="group" id="syncOff">
+      <label>Репозиторий<input name="repo" value="AlexandrBaranov7/hookah-tierlist-data" spellcheck="false" autocapitalize="off"></label>
+      <label>Токен GitHub<input name="token" type="password" spellcheck="false" autocapitalize="off" placeholder="github_pat_…"></label>
+      <details class="help">
+        <summary>Как получить токен</summary>
+        <ol>
+          <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new?name=hookah-tierlist-sync&amp;description=%D0%A1%D0%B8%D0%BD%D1%85%D1%80%D0%BE%D0%BD%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D1%8F%20%D1%82%D0%B8%D1%80-%D0%BB%D0%B8%D1%81%D1%82%D0%B0&amp;contents=write" target="_blank" rel="noopener">создание токена на GitHub</a>.</li>
+          <li><b>Repository access</b> → <b>Only select repositories</b> → выберите репозиторий данных.</li>
+          <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Contents</b> → <b>Read and write</b>.</li>
+          <li>Нажмите <b>Generate token</b>, скопируйте его и вставьте выше.</li>
+        </ol>
+        <p>Токен хранится только в браузере этого устройства и открывает доступ только к выбранному репозиторию.</p>
+      </details>
+    </div>
+    <p class="sync-status" id="syncStatus" hidden></p>
+    <div class="sheet-foot">
+      <button type="button" id="syncDisconnect" class="danger" hidden>Отключить</button>
+      <span class="spacer"></span>
+      <button type="button" id="syncNow" hidden>Синхронизировать</button>
+      <button type="submit" id="syncSubmit" class="primary">Подключить</button>
+    </div>
+  </form>
+</dialog>
+
 <input type="file" id="photoInput" accept="image/*" hidden>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (() => {
-  const STORAGE_KEY = 'hookah-tierlist-v2';
+  const STORAGE_KEY = 'hookah-tierlist-v3';
+  const LEGACY_KEY = 'hookah-tierlist-v2';
+  const SYNC_KEY = 'hookah-sync-v1';
+  const UPLOADED_KEY = 'hookah-sync-uploaded-v1';
   const TIERS = [
     { id: 'S', color: '#ff7f7f' },
     { id: 'A', color: '#ffbf7f' },
@@ -244,12 +294,10 @@
     { id: 'D', color: '#bfff7f' },
   ];
   const ZONES = [...TIERS.map(t => t.id), 'pool'];
-  const DEFAULT_STATE = {
-    items: { 'darkside-shot-70': { brand: 'Darkside', name: 'Shot 70' } },
-    zones: { S: [], A: [], B: [], C: [], D: [], pool: ['darkside-shot-70'] },
-  };
   const PHOTO_SIZE = 320;
   const LONG_PRESS_MS = 280;
+  const PUSH_DELAY_MS = 1500;
+  const POLL_MS = 30000;
 
   const $ = id => document.getElementById(id);
   const board = $('board'), pool = $('pool'), toastEl = $('toast');
@@ -257,73 +305,169 @@
   const sheetPhoto = $('sheetPhoto'), takePhotoBtn = $('takePhoto'), removePhotoBtn = $('removePhoto');
   const movesEl = $('moves'), movesTitle = $('movesTitle'), deleteBtn = $('deleteBtn'), doneBtn = $('doneBtn');
   const photoInput = $('photoInput');
+  const syncBtn = $('syncBtn'), syncSheet = $('syncSheet'), syncForm = $('syncForm'), syncStatus = $('syncStatus');
 
   // ---------- state ----------
+  // items: {id: {brand, name, zone, pos, t, ph}} — t is the item's last-change time (used to merge
+  // devices card by card), ph is the photo version or null. deleted: {id: time} remembers removals.
   const clone = o => JSON.parse(JSON.stringify(o));
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const newPh = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const validId = id => /^[A-Za-z0-9_-]{1,40}$/.test(id);
+  const defaultState = () => ({
+    items: { 'darkside-shot-70': { brand: 'Darkside', name: 'Shot 70', zone: 'pool', pos: 0, t: 0, ph: null } },
+    deleted: {},
+  });
 
-  // Normalises anything loaded from storage or a shared link.
+  function cleanItem(it) {
+    if (!it || typeof it !== 'object') return null;
+    return {
+      brand: String(it.brand ?? '').slice(0, 40),
+      name: String(it.name ?? '').slice(0, 60),
+      zone: ZONES.includes(it.zone) ? it.zone : 'pool',
+      pos: Number.isFinite(+it.pos) ? +it.pos : 0,
+      t: Number.isFinite(+it.t) ? Math.max(0, +it.t) : 0,
+      ph: typeof it.ph === 'string' && /^[a-z0-9]{1,24}$/.test(it.ph) ? it.ph : null,
+    };
+  }
+
   function sanitize(s) {
+    if (!s || typeof s !== 'object' || !s.items || typeof s.items !== 'object') return null;
+    const items = {}, deleted = {};
+    for (const [id, it] of Object.entries(s.items)) {
+      const c = validId(id) && cleanItem(it);
+      if (c) items[id] = c;
+    }
+    if (s.deleted && typeof s.deleted === 'object') {
+      for (const [id, t] of Object.entries(s.deleted)) if (validId(id) && Number.isFinite(+t)) deleted[id] = +t;
+    }
+    return { items, deleted };
+  }
+
+  // Old format, still used by share links: {items: {id: {brand, name}}, zones: {S: [ids], …}}
+  function fromLegacy(s, t) {
     if (!s || typeof s !== 'object' || !s.items || !s.zones) return null;
     const items = {};
-    for (const [id, it] of Object.entries(s.items)) {
-      if (!it || typeof it !== 'object') continue;
-      items[String(id)] = {
-        brand: String(it.brand ?? '').slice(0, 40),
-        name: String(it.name ?? '').slice(0, 60),
-      };
-    }
-    const zones = {};
-    const seen = new Set();
     for (const z of ZONES) {
       const list = Array.isArray(s.zones[z]) ? s.zones[z] : [];
-      zones[z] = [];
-      for (const raw of list) {
-        const id = String(raw);
-        if (items[id] && !seen.has(id)) { seen.add(id); zones[z].push(id); }
+      list.forEach((raw, i) => {
+        const id = String(raw), it = s.items[id];
+        if (validId(id) && !items[id] && it && typeof it === 'object') {
+          items[id] = cleanItem({ brand: it.brand, name: it.name, zone: z, pos: i, t });
+        }
+      });
+    }
+    let extra = 1000;
+    for (const [id, it] of Object.entries(s.items)) {
+      if (validId(id) && !items[id] && it && typeof it === 'object') {
+        items[id] = cleanItem({ brand: it.brand, name: it.name, zone: 'pool', pos: extra++, t });
       }
     }
-    for (const id of Object.keys(items)) if (!seen.has(id)) zones.pool.push(id);
+    return { items, deleted: {} };
+  }
+
+  function toLegacy(st) {
+    const items = {}, zones = {};
+    for (const z of ZONES) zones[z] = zoneIds(z, st);
+    for (const [id, it] of Object.entries(st.items)) items[id] = { brand: it.brand, name: it.name };
     return { items, zones };
   }
 
-  function encode(st) {
-    const bytes = new TextEncoder().encode(JSON.stringify(st));
-    let bin = '';
-    bytes.forEach(b => { bin += String.fromCharCode(b); });
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-
-  function decode(str) {
-    const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
-    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-
-  function load() {
-    const m = location.hash.match(/^#t=(.+)$/);
-    if (m) {
-      try { const s = sanitize(decode(m[1])); if (s) return s; } catch (e) { /* bad link */ }
+  function canonical(st) {
+    const items = {}, deleted = {};
+    for (const id of Object.keys(st.items).sort()) {
+      const it = st.items[id];
+      items[id] = { brand: it.brand, name: it.name, zone: it.zone, pos: it.pos, t: it.t, ph: it.ph };
     }
-    try { const s = sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY))); if (s) return s; } catch (e) { /* empty */ }
-    return clone(DEFAULT_STATE);
+    for (const id of Object.keys(st.deleted).sort()) deleted[id] = st.deleted[id];
+    return { v: 3, items, deleted };
+  }
+  const sameState = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+  // Card-by-card merge: the newer version of each card wins; a removal wins over older edits.
+  function mergeStates(a, b) {
+    const out = { items: {}, deleted: {} };
+    const ids = new Set([...Object.keys(a.items), ...Object.keys(b.items), ...Object.keys(a.deleted), ...Object.keys(b.deleted)]);
+    for (const id of ids) {
+      const x = a.items[id], y = b.items[id];
+      let win = x || y;
+      if (x && y && (y.t > x.t || (y.t === x.t && JSON.stringify(y) > JSON.stringify(x)))) win = y;
+      const del = Math.max(a.deleted[id] || 0, b.deleted[id] || 0);
+      if (del && (!win || del >= win.t)) out.deleted[id] = del;
+      else out.items[id] = { ...win };
+    }
+    return out;
   }
 
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  function zoneIds(z, st = state) {
+    return Object.entries(st.items)
+      .filter(([, it]) => it.zone === z)
+      .sort((a, b) => a[1].pos - b[1].pos || (a[0] < b[0] ? -1 : 1))
+      .map(([id]) => id);
   }
+  function nextPos(z) {
+    const ps = zoneIds(z).map(id => state.items[id].pos);
+    return ps.length ? Math.max(...ps) + 1 : 0;
+  }
+  const touch = it => { it.t = Math.max(Date.now(), it.t + 1); };
 
-  const zoneOf = id => ZONES.find(z => state.zones[z].includes(id));
-  function moveTo(id, zone) {
-    for (const z of ZONES) state.zones[z] = state.zones[z].filter(x => x !== id);
-    state.zones[zone].push(id);
+  const utf8ToB64 = str => {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+  const b64ToUtf8 = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
+  const encodeLink = st => utf8ToB64(JSON.stringify(toLegacy(st))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const decodeLink = str => JSON.parse(b64ToUtf8(str.replace(/-/g, '+').replace(/_/g, '/')));
+
+  function readJSON(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function persistLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(canonical(state))); } catch (e) { /* private mode */ }
+  }
+  const stripHash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+
+  let syncCfg = readJSON(SYNC_KEY);
+  if (!syncCfg || !syncCfg.repo || !syncCfg.token) syncCfg = null;
+
+  let needSave = false;
+  function load() {
+    let local = sanitize(readJSON(STORAGE_KEY));
+    if (!local) {
+      local = fromLegacy(readJSON(LEGACY_KEY), 0);
+      if (local) needSave = true;
+    }
+    const m = location.hash.match(/^#t=(.+)$/);
+    let fromLink = null;
+    if (m) { try { fromLink = fromLegacy(decodeLink(m[1]), Date.now()); } catch (e) { /* bad link */ } }
+    if (fromLink) {
+      if (!syncCfg) return fromLink; // viewing a shared list; it is saved on the first change
+      stripHash();
+      if (confirm('Добавить табаки из ссылки в ваш синхронизируемый список?')) {
+        needSave = true;
+        return mergeStates(local || defaultState(), fromLink);
+      }
+    }
+    return local || defaultState();
   }
 
   let state = load();
 
-  // ---------- photos (IndexedDB, kept on this device only) ----------
-  const photos = new Map();
+  function save() {
+    persistLocal();
+    stripHash();
+    if (syncCfg) {
+      clearTimeout(sync.timer);
+      sync.timer = setTimeout(runSync, PUSH_DELAY_MS);
+      sync.pending = true;
+      updateSyncUi();
+    }
+  }
+
+  // ---------- photos (IndexedDB on this device; copies in the sync repo) ----------
+  const photos = new Map(); // id -> {ph, data}
   const photoDb = (() => {
     let dbp;
     const open = () => dbp || (dbp = new Promise((res, rej) => {
@@ -357,14 +501,18 @@
     };
   })();
 
-  function setPhoto(id, dataUrl) {
-    if (dataUrl) {
-      photos.set(id, dataUrl);
-      photoDb.put(id, dataUrl).catch(() => toast('Фото не сохранилось: в браузере закончилось место'));
-    } else {
-      photos.delete(id);
-      photoDb.del(id).catch(() => {});
-    }
+  function setLocalPhoto(id, ph, data) {
+    photos.set(id, { ph, data });
+    photoDb.put(id, { ph, data }).catch(() => toast('Фото не сохранилось: в браузере закончилось место'));
+  }
+  function dropLocalPhoto(id) {
+    if (!photos.has(id)) return;
+    photos.delete(id);
+    photoDb.del(id).catch(() => {});
+  }
+  function photoFor(id) {
+    const it = state.items[id], p = photos.get(id);
+    return it && it.ph && p && p.ph === it.ph ? p.data : null;
   }
 
   // Centre-crops to a square and shrinks, so a phone photo takes ~20–40 KB.
@@ -412,7 +560,7 @@
     t.setAttribute('role', 'button');
     t.setAttribute('aria-label', `${it.brand} ${it.name}`.trim());
     t.style.backgroundColor = colorFor(it.brand);
-    const ph = photos.get(id);
+    const ph = photoFor(id);
     if (ph) {
       t.classList.add('has-photo');
       t.style.backgroundImage = `url("${ph}")`;
@@ -424,7 +572,9 @@
     return t;
   }
 
+  let pendingRender = false;
   function render() {
+    pendingRender = false;
     board.textContent = '';
     for (const t of TIERS) {
       const row = el('div', 'row');
@@ -433,18 +583,17 @@
       const zone = el('div', 'zone');
       zone.dataset.zone = t.id;
       zone.setAttribute('aria-label', `Тир ${t.id}`);
-      state.zones[t.id].forEach(id => zone.append(tileEl(id)));
+      zoneIds(t.id).forEach(id => zone.append(tileEl(id)));
       row.append(label, zone);
       board.append(row);
     }
     pool.textContent = '';
-    state.zones.pool.forEach(id => pool.append(tileEl(id)));
+    zoneIds('pool').forEach(id => pool.append(tileEl(id)));
   }
-
-  function syncFromDom() {
-    document.querySelectorAll('main .zone').forEach(z => {
-      state.zones[z.dataset.zone] = [...z.querySelectorAll('.tile')].map(t => t.dataset.id);
-    });
+  // Re-render later if the user is in the middle of a drag or has a card open.
+  function requestRender() {
+    if (drag || sheet.open) pendingRender = true;
+    else render();
   }
 
   let toastTimer;
@@ -452,7 +601,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
   }
 
   // ---------- drag and drop ----------
@@ -524,20 +673,41 @@
   }
 
   function endDrag() {
-    drag.ghost.remove();
-    drag.tile.classList.remove('placeholder');
+    const { tile, ghost } = drag;
+    ghost.remove();
+    tile.classList.remove('placeholder');
     document.body.classList.remove('dragging');
     document.querySelectorAll('.zone.over').forEach(z => z.classList.remove('over'));
     drag = null;
-    syncFromDom();
-    save();
+
+    const id = tile.dataset.id, it = state.items[id];
+    const zoneEl = tile.parentElement;
+    if (!it || !zoneEl) { render(); return; }
+    const zone = zoneEl.dataset.zone;
+    const domOrder = [...zoneEl.querySelectorAll('.tile')].map(t => t.dataset.id).filter(x => state.items[x]);
+    const moved = zone !== it.zone || domOrder.join() !== zoneIds(zone).join();
+    if (moved) {
+      // Only the dragged card changes: it gets a position between its new neighbours.
+      const i = domOrder.indexOf(id);
+      const prev = i > 0 ? state.items[domOrder[i - 1]].pos : null;
+      const next = i < domOrder.length - 1 ? state.items[domOrder[i + 1]].pos : null;
+      if (prev !== null && next !== null && next - prev < 1e-6) {
+        domOrder.forEach((x, k) => { const o = state.items[x]; o.zone = zone; o.pos = k; touch(o); });
+      } else {
+        it.zone = zone;
+        it.pos = prev !== null && next !== null ? (prev + next) / 2 : prev !== null ? prev + 1 : next !== null ? next - 1 : 0;
+        touch(it);
+      }
+      save();
+    }
+    render();
   }
 
   const tileAt = target => target.closest && target.closest('main .zone .tile');
 
   // mouse and pen
   document.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'touch' || e.button !== 0 || sheet.open) return;
+    if (e.pointerType === 'touch' || e.button !== 0 || sheet.open || syncSheet.open) return;
     const tile = tileAt(e.target);
     if (!tile) return;
     e.preventDefault();
@@ -570,7 +740,7 @@
     press = null;
   }
   document.addEventListener('touchstart', e => {
-    if (drag || sheet.open) return;
+    if (drag || sheet.open || syncSheet.open) return;
     if (e.touches.length > 1) { cancelPress(); return; }
     const tile = tileAt(e.target);
     if (!tile) return;
@@ -624,13 +794,13 @@
     }
   });
 
-  // ---------- item sheet ----------
+  // ---------- card sheet ----------
   let sheetId = null;        // null = new item
   let pendingPhoto;          // undefined = unchanged, null = remove, string = new photo
 
   function currentPhoto() {
     if (pendingPhoto !== undefined) return pendingPhoto;
-    return sheetId ? photos.get(sheetId) || null : null;
+    return sheetId ? photoFor(sheetId) : null;
   }
 
   function renderSheetPhoto() {
@@ -643,7 +813,7 @@
 
   function renderMoves() {
     movesEl.textContent = '';
-    const cur = sheetId ? zoneOf(sheetId) : null;
+    const cur = sheetId ? state.items[sheetId].zone : null;
     for (const z of ZONES) {
       const tier = TIERS.find(t => t.id === z);
       const b = el('button', z === 'pool' ? 'pool-btn' : '', tier ? z : 'Кандидаты');
@@ -671,7 +841,7 @@
     sheet.showModal();
   }
 
-  // Applies the sheet; zone = where to put the item (null keeps it where it is).
+  // Applies the sheet; zone = where to put the card (null keeps it where it is).
   function commitSheet(zone) {
     const brand = form.brand.value.trim().slice(0, 40);
     const name = form.name.value.trim().slice(0, 60);
@@ -681,18 +851,43 @@
         form.brand.focus();
         return false;
       }
-      const id = newId();
-      state.items[id] = { brand, name };
-      state.zones[zone || 'pool'].push(id);
-      if (pendingPhoto) setPhoto(id, pendingPhoto);
-      toast(zone && zone !== 'pool' ? `Добавлено в тир ${zone}` : 'Добавлено в кандидаты');
+      const id = newId(), z = zone || 'pool';
+      const ph = pendingPhoto ? newPh() : null;
+      state.items[id] = { brand, name, zone: z, pos: nextPos(z), t: Date.now(), ph };
+      if (ph) setLocalPhoto(id, ph, pendingPhoto);
+      toast(z !== 'pool' ? `Добавлено в тир ${z}` : 'Добавлено в кандидаты');
     } else {
-      if (brand || name) state.items[sheetId] = { brand, name };
-      if (zone && zone !== zoneOf(sheetId)) moveTo(sheetId, zone);
-      if (pendingPhoto !== undefined) setPhoto(sheetId, pendingPhoto);
+      const it = state.items[sheetId];
+      if (!it) {
+        toast('Этот табак удалили на другом устройстве');
+        return true;
+      }
+      let changed = false;
+      if ((brand || name) && (brand !== it.brand || name !== it.name)) {
+        it.brand = brand;
+        it.name = name;
+        changed = true;
+      }
+      if (zone && zone !== it.zone) {
+        it.pos = nextPos(zone);
+        it.zone = zone;
+        changed = true;
+      }
+      if (pendingPhoto !== undefined) {
+        if (pendingPhoto) {
+          it.ph = newPh();
+          setLocalPhoto(sheetId, it.ph, pendingPhoto);
+        } else {
+          it.ph = null;
+          dropLocalPhoto(sheetId);
+        }
+        changed = true;
+      }
+      if (!changed) return true;
+      touch(it);
     }
     save();
-    render();
+    pendingRender = true;
     return true;
   }
 
@@ -701,6 +896,7 @@
     sheet.close();
   }
 
+  sheet.addEventListener('close', () => { if (pendingRender) render(); });
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (commitSheet(null)) sheet.close();
@@ -715,12 +911,12 @@
   deleteBtn.addEventListener('click', () => {
     if (!sheetId) { sheet.close(); return; }
     const it = state.items[sheetId];
-    if (!confirm(`Удалить «${`${it.brand} ${it.name}`.trim()}»?`)) return;
-    for (const z of ZONES) state.zones[z] = state.zones[z].filter(x => x !== sheetId);
+    if (it && !confirm(`Удалить «${`${it.brand} ${it.name}`.trim()}»?`)) return;
     delete state.items[sheetId];
-    setPhoto(sheetId, null);
+    state.deleted[sheetId] = Date.now();
+    dropLocalPhoto(sheetId);
     save();
-    render();
+    pendingRender = true;
     sheet.close();
   });
 
@@ -738,12 +934,255 @@
     }
   });
 
+  // ---------- sync with a private GitHub repository ----------
+  // state.json holds the list; photos/<id>-<version>.jpg hold the photos.
+  const sync = { busy: false, again: false, pending: false, timer: 0, last: 0, error: null };
+  let uploaded = new Set(readJSON(UPLOADED_KEY) || []);  // photo files known to be in the repo
+  const missing = new Map();                              // photo files not found yet -> time
+  const saveUploaded = () => { try { localStorage.setItem(UPLOADED_KEY, JSON.stringify([...uploaded])); } catch (e) {} };
+
+  class SyncError extends Error {
+    constructor(kind, status) { super(kind); this.kind = kind; this.status = status; }
+  }
+  const SYNC_MESSAGES = {
+    auth: 'GitHub не принял токен. Проверьте, что он скопирован целиком и не истёк.',
+    repo: 'Репозиторий не найден, или у токена нет к нему доступа.',
+    perm: 'У токена нет права записи: нужно Contents — Read and write.',
+    rate: 'GitHub временно ограничил запросы, попробую позже.',
+    net: 'Нет связи с GitHub, попробую позже.',
+    http: 'GitHub ответил ошибкой, попробую позже.',
+  };
+
+  async function api(path, { method = 'GET', body } = {}) {
+    let res;
+    try {
+      res = await fetch(`https://api.github.com/repos/${syncCfg.repo}${path}`, {
+        method,
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${syncCfg.token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      throw new SyncError('net');
+    }
+    if (res.status === 401) throw new SyncError('auth', 401);
+    if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) {
+      throw new SyncError('rate', res.status);
+    }
+    if (res.status === 403) throw new SyncError('perm', 403);
+    return res;
+  }
+
+  async function fetchRemote() {
+    const res = await api('/contents/state.json');
+    if (res.status === 404) {
+      const repo = await api('');
+      if (!repo.ok) throw new SyncError('repo', repo.status);
+      return { data: null, sha: null }; // repo is there, the list is not yet
+    }
+    if (!res.ok) throw new SyncError('http', res.status);
+    const j = await res.json();
+    let data = null;
+    try { data = sanitize(JSON.parse(b64ToUtf8(j.content))); } catch (e) { /* unreadable file is overwritten */ }
+    return { data, sha: j.sha };
+  }
+
+  async function putState(snap, sha) {
+    const res = await api('/contents/state.json', {
+      method: 'PUT',
+      body: {
+        message: 'Обновить тир-лист',
+        content: utf8ToB64(JSON.stringify(canonical(snap), null, 2) + '\n'),
+        ...(sha ? { sha } : {}),
+      },
+    });
+    if (res.status === 409 || res.status === 422) return false; // another device wrote first
+    if (!res.ok) throw new SyncError('http', res.status);
+    return true;
+  }
+
+  async function uploadPhotos(snap) {
+    for (const [id, it] of Object.entries(snap.items)) {
+      const key = `${id}-${it.ph}`;
+      const p = photos.get(id);
+      if (!it.ph || uploaded.has(key) || !p || p.ph !== it.ph) continue;
+      const res = await api(`/contents/photos/${key}.jpg`, {
+        method: 'PUT',
+        body: { message: `Фото ${key}`, content: p.data.slice(p.data.indexOf(',') + 1) },
+      });
+      if (!res.ok && res.status !== 422) throw new SyncError('http', res.status); // 422: already there
+      uploaded.add(key);
+      saveUploaded();
+    }
+  }
+
+  async function downloadPhotos() {
+    const now = Date.now();
+    const need = Object.entries(state.items).filter(([id, it]) => {
+      const p = photos.get(id);
+      return it.ph && (!p || p.ph !== it.ph) && !(now - (missing.get(`${id}-${it.ph}`) || 0) < 300000);
+    });
+    let got = 0;
+    const queue = [...need];
+    const worker = async () => {
+      while (queue.length) {
+        const [id, it] = queue.shift();
+        const key = `${id}-${it.ph}`;
+        const res = await api(`/contents/photos/${key}.jpg`);
+        if (res.status === 404) { missing.set(key, Date.now()); continue; } // not uploaded yet
+        if (!res.ok) throw new SyncError('http', res.status);
+        const j = await res.json();
+        const cur = state.items[id];
+        if (cur && cur.ph === it.ph) {
+          setLocalPhoto(id, it.ph, 'data:image/jpeg;base64,' + j.content.replace(/\s/g, ''));
+          uploaded.add(key);
+          got++;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+    if (got) { saveUploaded(); requestRender(); }
+  }
+
+  function applyRemote(remote) {
+    const merged = mergeStates(state, remote);
+    if (sameState(merged, state)) return;
+    state = merged;
+    persistLocal();
+    for (const id of [...photos.keys()]) if (!state.items[id] || !state.items[id].ph) dropLocalPhoto(id);
+    requestRender();
+  }
+
+  async function runSync() {
+    if (!syncCfg) return;
+    if (sync.busy) { sync.again = true; return; }
+    sync.busy = true;
+    sync.again = false;
+    sync.pending = false;
+    clearTimeout(sync.timer);
+    updateSyncUi();
+    try {
+      for (let attempt = 0; ; attempt++) {
+        const remote = await fetchRemote();
+        if (remote.data) applyRemote(remote.data);
+        const snap = clone(state);
+        if (remote.data && sameState(snap, remote.data)) break;
+        await uploadPhotos(snap); // photos first, so other devices never see a card whose photo is missing
+        if (await putState(snap, remote.sha)) break;
+        if (attempt >= 3) throw new SyncError('http', 409);
+      }
+      await downloadPhotos();
+      sync.error = null;
+      sync.last = Date.now();
+    } catch (e) {
+      sync.error = e instanceof SyncError ? e : new SyncError('http');
+    } finally {
+      sync.busy = false;
+      updateSyncUi();
+      if (sync.again && syncCfg) runSync();
+    }
+  }
+
+  const hhmm = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  function syncText() {
+    if (!syncCfg) return 'Синхронизация выключена';
+    if (sync.busy) return 'Синхронизация…';
+    if (sync.error) return SYNC_MESSAGES[sync.error.kind] || SYNC_MESSAGES.http;
+    if (sync.pending) return 'Есть несохранённые изменения, отправлю через пару секунд';
+    return sync.last ? `Синхронизировано в ${hhmm(sync.last)}` : 'Подключено';
+  }
+
+  function updateSyncUi() {
+    syncBtn.classList.toggle('ok', !!syncCfg && !sync.busy && !sync.error && !sync.pending);
+    syncBtn.classList.toggle('busy', !!syncCfg && (sync.busy || sync.pending));
+    syncBtn.classList.toggle('err', !!syncCfg && !sync.busy && !!sync.error);
+    syncBtn.title = syncText();
+    if (syncSheet.open) renderSyncSheet();
+  }
+
+  function renderSyncSheet(message, isError) {
+    const on = !!syncCfg;
+    $('syncOff').hidden = on;
+    $('syncDisconnect').hidden = !on;
+    $('syncNow').hidden = !on;
+    $('syncSubmit').textContent = on ? 'Готово' : 'Подключить';
+    const text = message || (on ? `Репозиторий ${syncCfg.repo}. ${syncText()}.`.replace(/\.\.$/, '.').replace(/…\.$/, '…') : '');
+    syncStatus.textContent = text;
+    syncStatus.hidden = !text;
+    syncStatus.classList.toggle('err', isError || (on && !message && !sync.busy && !!sync.error));
+  }
+
+  syncBtn.addEventListener('click', () => {
+    if (syncCfg) syncForm.repo.value = syncCfg.repo;
+    renderSyncSheet();
+    syncSheet.showModal();
+  });
+  $('syncClose').addEventListener('click', () => syncSheet.close());
+  syncSheet.addEventListener('click', e => { if (e.target === syncSheet) syncSheet.close(); });
+  $('syncNow').addEventListener('click', () => runSync());
+
+  syncForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (syncCfg) { syncSheet.close(); return; }
+    const repo = syncForm.repo.value.trim()
+      .replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+    const token = syncForm.token.value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { renderSyncSheet('Укажите репозиторий в виде «владелец/название».', true); return; }
+    if (!token) { renderSyncSheet('Вставьте токен.', true); return; }
+    const submit = $('syncSubmit');
+    submit.disabled = true;
+    renderSyncSheet('Подключаюсь…');
+    syncCfg = { repo, token };
+    uploaded = new Set();
+    saveUploaded();
+    await runSync();
+    submit.disabled = false;
+    if (sync.error && ['auth', 'repo', 'perm'].includes(sync.error.kind)) {
+      const msg = SYNC_MESSAGES[sync.error.kind];
+      syncCfg = null;
+      sync.error = null;
+      updateSyncUi();
+      renderSyncSheet(msg, true);
+      return;
+    }
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) {}
+    syncForm.token.value = '';
+    updateSyncUi();
+    renderSyncSheet();
+    if (!sync.error) toast('Синхронизация включена');
+  });
+
+  $('syncDisconnect').addEventListener('click', () => {
+    if (!confirm('Отключить синхронизацию на этом устройстве? Список останется здесь, но перестанет обновляться.')) return;
+    syncCfg = null;
+    sync.error = null;
+    sync.pending = false;
+    clearTimeout(sync.timer);
+    try { localStorage.removeItem(SYNC_KEY); } catch (e) {}
+    uploaded = new Set();
+    saveUploaded();
+    updateSyncUi();
+    renderSyncSheet();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') runSync();
+    else if (sync.pending) runSync(); // leaving the page: send what is waiting
+  });
+  window.addEventListener('online', () => runSync());
+  setInterval(() => { if (document.visibilityState === 'visible' && !drag) runSync(); }, POLL_MS);
+
   // ---------- toolbar ----------
   $('addBtn').addEventListener('click', () => openSheet(null));
   $('fab').addEventListener('click', () => openSheet(null));
 
   $('share').addEventListener('click', async () => {
-    const url = location.href.split('#')[0] + '#t=' + encode(state);
+    const url = location.href.split('#')[0] + '#t=' + encodeLink(state);
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ title: document.title, url }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
@@ -757,18 +1196,45 @@
   });
 
   $('reset').addEventListener('click', () => {
-    if (!confirm('Вернуть исходный список? Текущая раскладка и все фото удалятся.')) return;
-    state = clone(DEFAULT_STATE);
+    const where = syncCfg ? ' на всех синхронизированных устройствах' : '';
+    if (!confirm(`Вернуть исходный список? Все карточки и фото удалятся${where}.`)) return;
+    const now = Date.now();
+    const deleted = { ...state.deleted };
+    for (const id of Object.keys(state.items)) deleted[id] = now;
+    const fresh = defaultState();
+    for (const it of Object.values(fresh.items)) it.t = now + 1;
+    state = { items: fresh.items, deleted };
     photos.clear();
     photoDb.clear().catch(() => {});
     save();
     render();
   });
 
+  // ---------- start ----------
   render();
+  updateSyncUi();
   photoDb.all()
-    .then(m => { m.forEach((v, k) => photos.set(k, v)); if (m.size) render(); })
-    .catch(() => { /* no IndexedDB: photos live until the page is closed */ });
+    .then(m => {
+      m.forEach((v, id) => {
+        const rec = typeof v === 'string' ? { ph: null, data: v } : v; // photos saved before sync existed
+        if (!rec || !rec.data) return;
+        const it = state.items[id];
+        if (!rec.ph && it && !it.ph) {
+          rec.ph = newPh();
+          it.ph = rec.ph;
+          touch(it);
+          photoDb.put(id, rec).catch(() => {});
+          needSave = true;
+        }
+        photos.set(id, rec);
+      });
+      if (m.size) requestRender();
+    })
+    .catch(() => { /* no IndexedDB: photos live until the page is closed */ })
+    .finally(() => {
+      if (needSave) save();
+      runSync();
+    });
 })();
 </script>
 </body>
