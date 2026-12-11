@@ -55,6 +55,24 @@
   button.primary:hover { background: #3a7bea; }
   button.danger { background: transparent; border-color: transparent; color: var(--danger); }
   button.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
+  button { touch-action: manipulation; }
+  button:disabled { opacity: .35; cursor: default; }
+
+  .counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .counter {
+    background: var(--panel); border: 1px solid #000; border-radius: 10px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  .counter-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .counter .who { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 4px; }
+  .counter .tally { display: flex; flex-direction: column; align-items: flex-end; }
+  .counter .num { display: inline-block; font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .counter .num.bump { animation: bump .25s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.3); } }
+  .counter .unit { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .counter-btns { display: flex; gap: 6px; }
+  .counter-btns button { flex: 1; padding: 9px 0; font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .counter-btns .plus { flex: 2; }
 
   .sync-btn { display: inline-flex; align-items: center; gap: 7px; }
   .sync-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b6b60; flex: 0 0 auto; }
@@ -206,6 +224,8 @@
   </header>
   <p class="sub">Перетаскивайте карточки между рядами, на телефоне — удерживая палец. Нажмите на карточку, чтобы добавить фото, переименовать или переместить.</p>
 
+  <section class="counters" id="counters" aria-label="Счётчик кальянов"></section>
+
   <div class="board" id="board"></div>
 
   <section class="pool-wrap">
@@ -300,7 +320,7 @@
   const POLL_MS = 30000;
 
   const $ = id => document.getElementById(id);
-  const board = $('board'), pool = $('pool'), toastEl = $('toast');
+  const board = $('board'), pool = $('pool'), toastEl = $('toast'), countersEl = $('counters');
   const sheet = $('sheet'), form = $('sheetForm'), sheetTitle = $('sheetTitle');
   const sheetPhoto = $('sheetPhoto'), takePhotoBtn = $('takePhoto'), removePhotoBtn = $('removePhoto');
   const movesEl = $('moves'), movesTitle = $('movesTitle'), deleteBtn = $('deleteBtn'), doneBtn = $('doneBtn');
@@ -317,7 +337,57 @@
   const defaultState = () => ({
     items: { 'darkside-shot-70': { brand: 'Darkside', name: 'Shot 70', zone: 'pool', pos: 0, t: 0, ph: null } },
     deleted: {},
+    counters: {},
   });
+
+  // Hookah counters: every device keeps its own pluses (p) and minuses (m) per person, and the
+  // total is their sum, so taps made on two phones at the same time are never lost.
+  const PEOPLE = [{ id: 'daniil', name: 'Даниил' }, { id: 'alexandr', name: 'Александр' }];
+  const validDev = d => /^[a-z0-9]{1,24}$/.test(d);
+  const deviceId = (() => {
+    let d = null;
+    try { d = localStorage.getItem('hookah-device-id'); } catch (e) { /* private mode */ }
+    if (!d || !validDev(d)) {
+      d = newPh();
+      try { localStorage.setItem('hookah-device-id', d); } catch (e) { /* private mode */ }
+    }
+    return d;
+  })();
+
+  function cleanCounters(c) {
+    const out = {};
+    if (!c || typeof c !== 'object') return out;
+    for (const { id } of PEOPLE) {
+      const per = c[id];
+      if (!per || typeof per !== 'object') continue;
+      for (const [dev, v] of Object.entries(per)) {
+        if (!validDev(dev) || !v || typeof v !== 'object') continue;
+        const p = Math.max(0, Math.floor(+v.p) || 0), m = Math.max(0, Math.floor(+v.m) || 0);
+        if (p || m) (out[id] ||= {})[dev] = { p, m };
+      }
+    }
+    return out;
+  }
+
+  function mergeCounters(a = {}, b = {}) {
+    const out = {};
+    for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const x = a[id] || {}, y = b[id] || {};
+      for (const dev of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        const p = Math.max(x[dev]?.p || 0, y[dev]?.p || 0);
+        const m = Math.max(x[dev]?.m || 0, y[dev]?.m || 0);
+        (out[id] ||= {})[dev] = { p, m };
+      }
+    }
+    return out;
+  }
+
+  const counterValue = id => Object.values(state.counters[id] || {}).reduce((s, v) => s + v.p - v.m, 0);
+  function plural(n, one, few, many) {
+    const a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return many;
+    return b === 1 ? one : b >= 2 && b <= 4 ? few : many;
+  }
 
   function cleanItem(it) {
     if (!it || typeof it !== 'object') return null;
@@ -341,7 +411,7 @@
     if (s.deleted && typeof s.deleted === 'object') {
       for (const [id, t] of Object.entries(s.deleted)) if (validId(id) && Number.isFinite(+t)) deleted[id] = +t;
     }
-    return { items, deleted };
+    return { items, deleted, counters: cleanCounters(s.counters) };
   }
 
   // Old format, still used by share links: {items: {id: {brand, name}}, zones: {S: [ids], …}}
@@ -363,7 +433,7 @@
         items[id] = cleanItem({ brand: it.brand, name: it.name, zone: 'pool', pos: extra++, t });
       }
     }
-    return { items, deleted: {} };
+    return { items, deleted: {}, counters: {} };
   }
 
   function toLegacy(st) {
@@ -380,13 +450,21 @@
       items[id] = { brand: it.brand, name: it.name, zone: it.zone, pos: it.pos, t: it.t, ph: it.ph };
     }
     for (const id of Object.keys(st.deleted).sort()) deleted[id] = st.deleted[id];
-    return { v: 3, items, deleted };
+    const counters = {};
+    for (const id of Object.keys(st.counters || {}).sort()) {
+      counters[id] = {};
+      for (const dev of Object.keys(st.counters[id]).sort()) {
+        const v = st.counters[id][dev];
+        counters[id][dev] = { p: v.p, m: v.m };
+      }
+    }
+    return { v: 3, items, deleted, counters };
   }
   const sameState = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
   // Card-by-card merge: the newer version of each card wins; a removal wins over older edits.
   function mergeStates(a, b) {
-    const out = { items: {}, deleted: {} };
+    const out = { items: {}, deleted: {}, counters: mergeCounters(a.counters, b.counters) };
     const ids = new Set([...Object.keys(a.items), ...Object.keys(b.items), ...Object.keys(a.deleted), ...Object.keys(b.deleted)]);
     for (const id of ids) {
       const x = a.items[id], y = b.items[id];
@@ -443,7 +521,8 @@
     let fromLink = null;
     if (m) { try { fromLink = fromLegacy(decodeLink(m[1]), Date.now()); } catch (e) { /* bad link */ } }
     if (fromLink) {
-      if (!syncCfg) return fromLink; // viewing a shared list; it is saved on the first change
+      // viewing a shared list; it is saved on the first change, keeping this device's counters
+      if (!syncCfg) return { ...fromLink, counters: local ? local.counters : {} };
       stripHash();
       if (confirm('Добавить табаки из ссылки в ваш синхронизируемый список?')) {
         needSave = true;
@@ -589,7 +668,49 @@
     }
     pool.textContent = '';
     zoneIds('pool').forEach(id => pool.append(tileEl(id)));
+    renderCounters();
   }
+
+  function renderCounters(bumpId) {
+    countersEl.textContent = '';
+    for (const p of PEOPLE) {
+      const n = counterValue(p.id);
+      const word = plural(n, 'кальян', 'кальяна', 'кальянов');
+      const card = el('div', 'counter');
+      card.dataset.person = p.id;
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', `${p.name}: ${n} ${word}`);
+      const tally = el('div', 'tally');
+      tally.append(el('span', 'num' + (p.id === bumpId ? ' bump' : ''), String(n)), el('span', 'unit', word));
+      const top = el('div', 'counter-top');
+      top.append(el('div', 'who', p.name), tally);
+      const minus = el('button', 'minus', '−');
+      minus.type = 'button';
+      minus.dataset.delta = '-1';
+      minus.disabled = n <= 0;
+      minus.setAttribute('aria-label', `Минус один кальян: ${p.name}`);
+      const plus = el('button', 'plus primary', '+1');
+      plus.type = 'button';
+      plus.dataset.delta = '1';
+      plus.setAttribute('aria-label', `Плюс один кальян: ${p.name}`);
+      const btns = el('div', 'counter-btns');
+      btns.append(minus, plus);
+      card.append(top, btns);
+      countersEl.append(card);
+    }
+  }
+
+  countersEl.addEventListener('click', e => {
+    const b = e.target.closest('button[data-delta]');
+    if (!b || b.disabled) return;
+    const id = b.closest('.counter').dataset.person;
+    const mine = ((state.counters[id] ||= {})[deviceId] ||= { p: 0, m: 0 });
+    if (b.dataset.delta === '1') mine.p++;
+    else if (counterValue(id) > 0) mine.m++;
+    else return;
+    save();
+    renderCounters(id);
+  });
   // Re-render later if the user is in the middle of a drag or has a card open.
   function requestRender() {
     if (drag || sheet.open) pendingRender = true;
@@ -1203,7 +1324,7 @@
     for (const id of Object.keys(state.items)) deleted[id] = now;
     const fresh = defaultState();
     for (const it of Object.values(fresh.items)) it.t = now + 1;
-    state = { items: fresh.items, deleted };
+    state = { items: fresh.items, deleted, counters: state.counters }; // counters are not part of the list
     photos.clear();
     photoDb.clear().catch(() => {});
     save();
