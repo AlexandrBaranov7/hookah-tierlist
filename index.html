@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тир-лист табаков для кальяна</title>
+<meta name="theme-color" content="#1a1a17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тир-лист">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #1a1a17;
+    --panel: #23231f;
+    --sheet: #262622;
+    --text: #f2f2ee;
+    --muted: #a3a39a;
+    --line: #4a4a42;
+    --accent: #2f6fde;
+    --danger: #e5484d;
+    --tile: 88px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main {
+    max-width: 1100px; margin: 0 auto;
+    padding: calc(20px + env(safe-area-inset-top)) 16px 48px;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 12px;
+  }
+  h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+  .sub { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
+  .actions { display: flex; gap: 8px; }
+
+  button {
+    font: inherit; font-size: 14px; color: var(--text);
+    background: #33332d; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  button:hover { background: #3d3d36; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #3a7bea; }
+  button.danger { background: transparent; border-color: transparent; color: var(--danger); }
+  button.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
+  button[hidden] { display: none; }
+
+  .board { border: 1px solid #000; background: #000; display: flex; flex-direction: column; gap: 2px; }
+  .row { display: flex; background: var(--panel); }
+  .label {
+    flex: 0 0 88px; display: flex; align-items: center; justify-content: center;
+    color: #1a1a17; font-weight: 800; font-size: 32px;
+  }
+  .zone {
+    flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start;
+    gap: 4px; padding: 4px; min-height: calc(var(--tile) + 8px); min-width: 0;
+  }
+  .zone.over { background: #2c2c27; outline: 2px dashed #6b6b60; outline-offset: -4px; }
+
+  .pool-wrap { margin-top: 18px; }
+  .pool-wrap h2 { font-size: 16px; margin: 0 0 8px; }
+  .zone.pool { background: var(--panel); border: 1px solid #000; min-height: calc(var(--tile) + 10px); }
+  .zone.pool:empty { align-content: center; }
+  .zone.pool:empty::before {
+    content: "Сюда попадают новые табаки. Перетащите их в нужный ряд или нажмите на карточку.";
+    color: var(--muted); font-size: 13px; padding: 0 8px;
+  }
+
+  .tile {
+    position: relative; flex: 0 0 auto; width: var(--tile); height: var(--tile);
+    border-radius: 6px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #fff; cursor: grab; background-size: cover; background-position: center;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.25);
+    transition: transform .15s;
+  }
+  .tile:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .tile .cap { width: 100%; padding: 4px; }
+  .tile .brand {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .05em; opacity: .85;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tile .name {
+    font-size: 13px; font-weight: 700; line-height: 1.15; margin-top: 2px; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .tile.has-photo { align-items: flex-end; }
+  .tile.has-photo .cap { background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.82) 45%); padding: 14px 3px 3px; }
+  .tile.has-photo .brand { font-size: 8px; }
+  .tile.has-photo .name { font-size: 11px; margin-top: 0; -webkit-line-clamp: 2; }
+  .tile.pressing { transform: scale(.93); transition: transform .28s; }
+  .tile.placeholder { opacity: .25; }
+  .ghost {
+    position: fixed; left: 0; top: 0; z-index: 1000; margin: 0; pointer-events: none;
+    box-shadow: 0 10px 28px rgba(0,0,0,.55);
+  }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  body.dragging { -webkit-user-select: none; user-select: none; }
+
+  footer { color: var(--muted); font-size: 12px; margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+  .fab {
+    display: none; position: fixed; z-index: 50;
+    left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 14px; font-size: 16px; font-weight: 600; border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.5);
+  }
+
+  /* bottom sheet / dialog */
+  dialog#sheet {
+    border: 0; padding: 0; color: var(--text); background: var(--sheet);
+    border-radius: 14px; width: min(420px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px); overflow: auto;
+  }
+  dialog#sheet::backdrop { background: rgba(0,0,0,.6); }
+  .sheet-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sheet-head h3 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 16px; flex: 0 0 auto; }
+  .photo-row { display: flex; gap: 12px; align-items: center; }
+  .photo {
+    flex: 0 0 112px; height: 112px; border-radius: 10px; background: #33332d center / cover no-repeat;
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; text-align: center;
+  }
+  .photo:not(.empty)::before { content: none; }
+  .photo.empty::before { content: "Нет фото"; }
+  .photo-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .sheet-body label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .sheet-body input {
+    font: inherit; font-size: 16px; color: var(--text);
+    background: #1f1f1b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  .moves-title { font-size: 13px; color: var(--muted); }
+  .moves { display: grid; grid-template-columns: repeat(5, 1fr) 2fr; gap: 6px; }
+  .moves button { padding: 10px 0; font-weight: 800; font-size: 16px; color: #1a1a17; border: 2px solid transparent; }
+  .moves button.pool-btn { color: var(--text); font-weight: 600; font-size: 14px; }
+  .moves button.current { border-color: #fff; }
+  .sheet-foot { display: flex; justify-content: space-between; gap: 8px; }
+  .sheet-foot .spacer { flex: 1; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2000;
+    background: #f2f2ee; color: #1a1a17; padding: 8px 14px; border-radius: 8px;
+    font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100vw - 32px);
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 600px) {
+    :root { --tile: 64px; }
+    main { padding: calc(14px + env(safe-area-inset-top)) 8px calc(96px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 20px; }
+    header .add-desktop { display: none; }
+    .label { flex-basis: 44px; font-size: 22px; }
+    .zone { gap: 3px; padding: 3px; min-height: calc(var(--tile) + 6px); }
+    .tile .brand { font-size: 8px; }
+    .tile .name { font-size: 11px; }
+    .tile.has-photo .brand { font-size: 7px; }
+    .tile.has-photo .name { font-size: 10px; }
+    .fab { display: block; }
+    .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    dialog#sheet {
+      width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0;
+      max-height: 92dvh;
+    }
+    .sheet-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Тир-лист табаков для кальяна</h1>
+    <div class="actions">
+      <button id="addBtn" class="primary add-desktop" type="button">+ Добавить табак</button>
+      <button id="share" type="button">Поделиться</button>
+    </div>
+  </header>
+  <p class="sub">Перетаскивайте карточки между рядами, на телефоне — удерживая палец. Нажмите на карточку, чтобы добавить фото, переименовать или переместить.</p>
+
+  <div class="board" id="board"></div>
+
+  <section class="pool-wrap">
+    <h2>Кандидаты</h2>
+    <div class="zone pool" id="pool" data-zone="pool"></div>
+  </section>
+
+  <footer>
+    <span>Раскладка и фото хранятся на этом устройстве. В ссылку «Поделиться» попадает раскладка без фото.</span>
+    <button id="reset" class="link" type="button">Сбросить список</button>
+  </footer>
+</main>
+
+<button id="fab" class="primary fab" type="button">+ Добавить табак</button>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <form class="sheet-body" id="sheetForm" autocomplete="off">
+    <div class="sheet-head">
+      <h3 id="sheetTitle">Новый табак</h3>
+      <button type="button" class="icon-btn" id="sheetClose" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="photo-row">
+      <div class="photo empty" id="sheetPhoto" role="img" aria-label="Фото табака"></div>
+      <div class="photo-actions">
+        <button type="button" id="takePhoto">Добавить фото</button>
+        <button type="button" id="removePhoto" class="danger" hidden>Убрать фото</button>
+      </div>
+    </div>
+    <label>Бренд<input name="brand" maxlength="40" placeholder="Например, Darkside"></label>
+    <label>Линейка или вкус<input name="name" maxlength="60" placeholder="Например, Shot 70"></label>
+    <div class="moves-title" id="movesTitle">Переместить в</div>
+    <div class="moves" id="moves"></div>
+    <div class="sheet-foot">
+      <button type="button" id="deleteBtn" class="danger">Удалить</button>
+      <span class="spacer"></span>
+      <button type="submit" id="doneBtn" class="primary">Готово</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="photoInput" accept="image/*" hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'hookah-tierlist-v2';
+  const TIERS = [
+    { id: 'S', color: '#ff7f7f' },
+    { id: 'A', color: '#ffbf7f' },
+    { id: 'B', color: '#ffdf7f' },
+    { id: 'C', color: '#ffff7f' },
+    { id: 'D', color: '#bfff7f' },
+  ];
+  const ZONES = [...TIERS.map(t => t.id), 'pool'];
+  const DEFAULT_STATE = {
+    items: { 'darkside-shot-70': { brand: 'Darkside', name: 'Shot 70' } },
+    zones: { S: [], A: [], B: [], C: [], D: [], pool: ['darkside-shot-70'] },
+  };
+  const PHOTO_SIZE = 320;
+  const LONG_PRESS_MS = 280;
+
+  const $ = id => document.getElementById(id);
+  const board = $('board'), pool = $('pool'), toastEl = $('toast');
+  const sheet = $('sheet'), form = $('sheetForm'), sheetTitle = $('sheetTitle');
+  const sheetPhoto = $('sheetPhoto'), takePhotoBtn = $('takePhoto'), removePhotoBtn = $('removePhoto');
+  const movesEl = $('moves'), movesTitle = $('movesTitle'), deleteBtn = $('deleteBtn'), doneBtn = $('doneBtn');
+  const photoInput = $('photoInput');
+
+  // ---------- state ----------
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Normalises anything loaded from storage or a shared link.
+  function sanitize(s) {
+    if (!s || typeof s !== 'object' || !s.items || !s.zones) return null;
+    const items = {};
+    for (const [id, it] of Object.entries(s.items)) {
+      if (!it || typeof it !== 'object') continue;
+      items[String(id)] = {
+        brand: String(it.brand ?? '').slice(0, 40),
+        name: String(it.name ?? '').slice(0, 60),
+      };
+    }
+    const zones = {};
+    const seen = new Set();
+    for (const z of ZONES) {
+      const list = Array.isArray(s.zones[z]) ? s.zones[z] : [];
+      zones[z] = [];
+      for (const raw of list) {
+        const id = String(raw);
+        if (items[id] && !seen.has(id)) { seen.add(id); zones[z].push(id); }
+      }
+    }
+    for (const id of Object.keys(items)) if (!seen.has(id)) zones.pool.push(id);
+    return { items, zones };
+  }
+
+  function encode(st) {
+    const bytes = new TextEncoder().encode(JSON.stringify(st));
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decode(str) {
+    const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function load() {
+    const m = location.hash.match(/^#t=(.+)$/);
+    if (m) {
+      try { const s = sanitize(decode(m[1])); if (s) return s; } catch (e) { /* bad link */ }
+    }
+    try { const s = sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY))); if (s) return s; } catch (e) { /* empty */ }
+    return clone(DEFAULT_STATE);
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  const zoneOf = id => ZONES.find(z => state.zones[z].includes(id));
+  function moveTo(id, zone) {
+    for (const z of ZONES) state.zones[z] = state.zones[z].filter(x => x !== id);
+    state.zones[zone].push(id);
+  }
+
+  let state = load();
+
+  // ---------- photos (IndexedDB, kept on this device only) ----------
+  const photos = new Map();
+  const photoDb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('hookah-tierlist', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const run = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('photos', mode);
+        const out = fn(t.objectStore('photos'));
+        t.oncomplete = () => res(out);
+        t.onerror = () => rej(t.error);
+        t.onabort = () => rej(t.error);
+      });
+    };
+    return {
+      all: () => run('readonly', store => {
+        const m = new Map();
+        store.openCursor().onsuccess = e => {
+          const cur = e.target.result;
+          if (cur) { m.set(cur.key, cur.value); cur.continue(); }
+        };
+        return m;
+      }),
+      put: (id, v) => run('readwrite', store => { store.put(v, id); }),
+      del: id => run('readwrite', store => { store.delete(id); }),
+      clear: () => run('readwrite', store => { store.clear(); }),
+    };
+  })();
+
+  function setPhoto(id, dataUrl) {
+    if (dataUrl) {
+      photos.set(id, dataUrl);
+      photoDb.put(id, dataUrl).catch(() => toast('Фото не сохранилось: в браузере закончилось место'));
+    } else {
+      photos.delete(id);
+      photoDb.del(id).catch(() => {});
+    }
+  }
+
+  // Centre-crops to a square and shrinks, so a phone photo takes ~20–40 KB.
+  async function processImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = rej;
+        i.src = url;
+      });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const size = Math.min(PHOTO_SIZE, side);
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      return c.toDataURL('image/jpeg', 0.82);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // ---------- rendering ----------
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function colorFor(s) {
+    let h = 0;
+    for (const c of (s || '?').toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0;
+    return `hsl(${h % 360} 42% 32%)`;
+  }
+
+  function tileEl(id) {
+    const it = state.items[id];
+    const t = el('div', 'tile');
+    t.dataset.id = id;
+    t.tabIndex = 0;
+    t.setAttribute('role', 'button');
+    t.setAttribute('aria-label', `${it.brand} ${it.name}`.trim());
+    t.style.backgroundColor = colorFor(it.brand);
+    const ph = photos.get(id);
+    if (ph) {
+      t.classList.add('has-photo');
+      t.style.backgroundImage = `url("${ph}")`;
+    }
+    const cap = el('div', 'cap');
+    if (it.brand) cap.append(el('div', 'brand', it.brand));
+    if (it.name) cap.append(el('div', 'name', it.name));
+    t.append(cap);
+    return t;
+  }
+
+  function render() {
+    board.textContent = '';
+    for (const t of TIERS) {
+      const row = el('div', 'row');
+      const label = el('div', 'label', t.id);
+      label.style.background = t.color;
+      const zone = el('div', 'zone');
+      zone.dataset.zone = t.id;
+      zone.setAttribute('aria-label', `Тир ${t.id}`);
+      state.zones[t.id].forEach(id => zone.append(tileEl(id)));
+      row.append(label, zone);
+      board.append(row);
+    }
+    pool.textContent = '';
+    state.zones.pool.forEach(id => pool.append(tileEl(id)));
+  }
+
+  function syncFromDom() {
+    document.querySelectorAll('main .zone').forEach(z => {
+      state.zones[z.dataset.zone] = [...z.querySelectorAll('.tile')].map(t => t.dataset.id);
+    });
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // ---------- drag and drop ----------
+  // Mouse/pen: pointer events, drag after a 5px move. Touch: long press starts the drag,
+  // so an ordinary swipe still scrolls the page.
+  let drag = null;   // active drag
+  let mouse = null;  // mouse button held on a tile
+  let press = null;  // finger held on a tile, waiting for the long press
+
+  function startDrag(tile, x, y) {
+    tile.classList.remove('pressing');
+    const r = tile.getBoundingClientRect();
+    const g = tile.cloneNode(true);
+    g.classList.add('ghost');
+    g.removeAttribute('tabindex');
+    g.style.width = r.width + 'px';
+    g.style.height = r.height + 'px';
+    document.body.append(g);
+    drag = { tile, ghost: g, dx: x - r.left, dy: y - r.top, x, y };
+    tile.classList.add('placeholder');
+    document.body.classList.add('dragging');
+    moveDrag(x, y);
+    requestAnimationFrame(autoScroll);
+  }
+
+  function moveDrag(x, y) {
+    drag.x = x;
+    drag.y = y;
+    drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(3deg) scale(1.06)`;
+    placeAt(x, y);
+  }
+
+  // Tile the dragged card should go before, or null for the end of the zone.
+  function insertionPoint(zone, x, y) {
+    const tiles = [...zone.querySelectorAll('.tile')].filter(t => t !== drag.tile);
+    for (const t of tiles) {
+      const r = t.getBoundingClientRect();
+      if (y < r.top) return t;
+      if (y <= r.bottom && x < r.left + r.width / 2) return t;
+    }
+    return null;
+  }
+
+  function placeAt(x, y) {
+    const under = document.elementFromPoint(x, y);
+    const zone = under && under.closest('main .zone');
+    document.querySelectorAll('.zone.over').forEach(z => { if (z !== zone) z.classList.remove('over'); });
+    if (!zone) return;
+    zone.classList.add('over');
+    const before = insertionPoint(zone, x, y);
+    if (before) {
+      if (drag.tile.nextElementSibling !== before) zone.insertBefore(drag.tile, before);
+    } else if (zone.lastElementChild !== drag.tile) {
+      zone.append(drag.tile);
+    }
+  }
+
+  function autoScroll() {
+    if (!drag) return;
+    const edge = 72, h = window.innerHeight;
+    let v = 0;
+    if (drag.y < edge) v = -Math.ceil((edge - drag.y) / 5);
+    else if (drag.y > h - edge) v = Math.ceil((drag.y - (h - edge)) / 5);
+    if (v) {
+      window.scrollBy(0, v);
+      placeAt(drag.x, drag.y);
+    }
+    requestAnimationFrame(autoScroll);
+  }
+
+  function endDrag() {
+    drag.ghost.remove();
+    drag.tile.classList.remove('placeholder');
+    document.body.classList.remove('dragging');
+    document.querySelectorAll('.zone.over').forEach(z => z.classList.remove('over'));
+    drag = null;
+    syncFromDom();
+    save();
+  }
+
+  const tileAt = target => target.closest && target.closest('main .zone .tile');
+
+  // mouse and pen
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0 || sheet.open) return;
+    const tile = tileAt(e.target);
+    if (!tile) return;
+    e.preventDefault();
+    mouse = { tile, x0: e.clientX, y0: e.clientY };
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || !mouse) return;
+    if (!drag) {
+      if (Math.hypot(e.clientX - mouse.x0, e.clientY - mouse.y0) < 5) return;
+      startDrag(mouse.tile, e.clientX, e.clientY);
+    } else {
+      moveDrag(e.clientX, e.clientY);
+    }
+  });
+  const mouseUp = e => {
+    if (e.pointerType === 'touch' || !mouse) return;
+    if (drag) endDrag();
+    else if (e.type === 'pointerup') openSheet(mouse.tile.dataset.id);
+    mouse = null;
+  };
+  document.addEventListener('pointerup', mouseUp);
+  document.addEventListener('pointercancel', mouseUp);
+
+  // touch
+  const touchById = (list, id) => [...list].find(t => t.identifier === id);
+  function cancelPress() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    press.tile.classList.remove('pressing');
+    press = null;
+  }
+  document.addEventListener('touchstart', e => {
+    if (drag || sheet.open) return;
+    if (e.touches.length > 1) { cancelPress(); return; }
+    const tile = tileAt(e.target);
+    if (!tile) return;
+    const t = e.changedTouches[0];
+    press = { tile, id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, fired: false };
+    tile.classList.add('pressing');
+    press.timer = setTimeout(() => {
+      press.fired = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      startDrag(press.tile, press.x, press.y);
+    }, LONG_PRESS_MS);
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!press) return;
+    const t = touchById(e.changedTouches, press.id);
+    if (!t) return;
+    press.x = t.clientX;
+    press.y = t.clientY;
+    if (drag) {
+      e.preventDefault();
+      moveDrag(t.clientX, t.clientY);
+    } else if (Math.hypot(t.clientX - press.x0, t.clientY - press.y0) > 10) {
+      cancelPress(); // it is a scroll, let the browser have it
+    }
+  }, { passive: false });
+  const touchEnd = e => {
+    if (!press || !touchById(e.changedTouches, press.id)) return;
+    if (drag) {
+      e.preventDefault();
+      endDrag();
+      press = null;
+      return;
+    }
+    const tile = press.tile;
+    const tapped = !press.fired && e.type === 'touchend';
+    cancelPress();
+    if (tapped) {
+      e.preventDefault(); // no synthetic click on the sheet that is about to open
+      openSheet(tile.dataset.id);
+    }
+  };
+  document.addEventListener('touchend', touchEnd, { passive: false });
+  document.addEventListener('touchcancel', touchEnd, { passive: false });
+  document.addEventListener('contextmenu', e => { if (tileAt(e.target)) e.preventDefault(); });
+
+  // keyboard
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && tileAt(e.target) && !sheet.open) {
+      e.preventDefault();
+      openSheet(e.target.dataset.id);
+    }
+  });
+
+  // ---------- item sheet ----------
+  let sheetId = null;        // null = new item
+  let pendingPhoto;          // undefined = unchanged, null = remove, string = new photo
+
+  function currentPhoto() {
+    if (pendingPhoto !== undefined) return pendingPhoto;
+    return sheetId ? photos.get(sheetId) || null : null;
+  }
+
+  function renderSheetPhoto() {
+    const p = currentPhoto();
+    sheetPhoto.style.backgroundImage = p ? `url("${p}")` : '';
+    sheetPhoto.classList.toggle('empty', !p);
+    takePhotoBtn.textContent = p ? 'Заменить фото' : 'Добавить фото';
+    removePhotoBtn.hidden = !p;
+  }
+
+  function renderMoves() {
+    movesEl.textContent = '';
+    const cur = sheetId ? zoneOf(sheetId) : null;
+    for (const z of ZONES) {
+      const tier = TIERS.find(t => t.id === z);
+      const b = el('button', z === 'pool' ? 'pool-btn' : '', tier ? z : 'Кандидаты');
+      b.type = 'button';
+      b.dataset.zone = z;
+      if (tier) b.style.background = tier.color;
+      if (z === cur) { b.classList.add('current'); b.setAttribute('aria-pressed', 'true'); }
+      movesEl.append(b);
+    }
+  }
+
+  function openSheet(id) {
+    sheetId = id && state.items[id] ? id : null;
+    pendingPhoto = undefined;
+    const it = sheetId ? state.items[sheetId] : { brand: '', name: '' };
+    sheetTitle.textContent = sheetId ? (`${it.brand} ${it.name}`.trim() || 'Табак') : 'Новый табак';
+    form.brand.value = it.brand;
+    form.name.value = it.name;
+    movesTitle.textContent = sheetId ? 'Переместить в' : 'Добавить в';
+    deleteBtn.textContent = sheetId ? 'Удалить' : 'Отмена';
+    deleteBtn.classList.toggle('danger', !!sheetId);
+    doneBtn.textContent = sheetId ? 'Готово' : 'В кандидаты';
+    renderSheetPhoto();
+    renderMoves();
+    sheet.showModal();
+  }
+
+  // Applies the sheet; zone = where to put the item (null keeps it where it is).
+  function commitSheet(zone) {
+    const brand = form.brand.value.trim().slice(0, 40);
+    const name = form.name.value.trim().slice(0, 60);
+    if (!sheetId) {
+      if (!brand && !name) {
+        toast('Укажите бренд или вкус');
+        form.brand.focus();
+        return false;
+      }
+      const id = newId();
+      state.items[id] = { brand, name };
+      state.zones[zone || 'pool'].push(id);
+      if (pendingPhoto) setPhoto(id, pendingPhoto);
+      toast(zone && zone !== 'pool' ? `Добавлено в тир ${zone}` : 'Добавлено в кандидаты');
+    } else {
+      if (brand || name) state.items[sheetId] = { brand, name };
+      if (zone && zone !== zoneOf(sheetId)) moveTo(sheetId, zone);
+      if (pendingPhoto !== undefined) setPhoto(sheetId, pendingPhoto);
+    }
+    save();
+    render();
+    return true;
+  }
+
+  function closeSheet(apply) {
+    if (apply && sheetId && !commitSheet(null)) return;
+    sheet.close();
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (commitSheet(null)) sheet.close();
+  });
+  $('sheetClose').addEventListener('click', () => closeSheet(true));
+  sheet.addEventListener('cancel', e => { e.preventDefault(); closeSheet(true); });
+  sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(true); });
+  movesEl.addEventListener('click', e => {
+    const b = e.target.closest('button[data-zone]');
+    if (b && commitSheet(b.dataset.zone)) sheet.close();
+  });
+  deleteBtn.addEventListener('click', () => {
+    if (!sheetId) { sheet.close(); return; }
+    const it = state.items[sheetId];
+    if (!confirm(`Удалить «${`${it.brand} ${it.name}`.trim()}»?`)) return;
+    for (const z of ZONES) state.zones[z] = state.zones[z].filter(x => x !== sheetId);
+    delete state.items[sheetId];
+    setPhoto(sheetId, null);
+    save();
+    render();
+    sheet.close();
+  });
+
+  takePhotoBtn.addEventListener('click', () => photoInput.click());
+  removePhotoBtn.addEventListener('click', () => { pendingPhoto = null; renderSheetPhoto(); });
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files && photoInput.files[0];
+    photoInput.value = '';
+    if (!file) return;
+    try {
+      pendingPhoto = await processImage(file);
+      renderSheetPhoto();
+    } catch (e) {
+      toast('Не получилось открыть фото');
+    }
+  });
+
+  // ---------- toolbar ----------
+  $('addBtn').addEventListener('click', () => openSheet(null));
+  $('fab').addEventListener('click', () => openSheet(null));
+
+  $('share').addEventListener('click', async () => {
+    const url = location.href.split('#')[0] + '#t=' + encode(state);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: document.title, url }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Ссылка скопирована');
+    } catch (e) {
+      prompt('Скопируйте ссылку:', url);
+    }
+  });
+
+  $('reset').addEventListener('click', () => {
+    if (!confirm('Вернуть исходный список? Текущая раскладка и все фото удалятся.')) return;
+    state = clone(DEFAULT_STATE);
+    photos.clear();
+    photoDb.clear().catch(() => {});
+    save();
+    render();
+  });
+
+  render();
+  photoDb.all()
+    .then(m => { m.forEach((v, k) => photos.set(k, v)); if (m.size) render(); })
+    .catch(() => { /* no IndexedDB: photos live until the page is closed */ });
+})();
+</script>
+</body>
+</html>
